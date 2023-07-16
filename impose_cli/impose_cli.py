@@ -1,9 +1,9 @@
 from ._utils import parse_nodes, _get_interface_builder
-from inspect import stack, getframeinfo, currentframe
+from inspect import stack
 
 
-def impose_cli(target: str = None, launch_type: str = "cli", launch_specific_configs: dict = {},
-               return_before_executing: bool = False, root_name: str = "cli", build_cache: bool = True):
+def impose_cli(target: str = None, launch_type: str = "cli",
+               return_before_executing: bool = False):
     """
     The entrypoint for building a suite of CLI commands / API endpoints.
     :param launch_specific_configs:
@@ -15,5 +15,5 @@ def impose_cli(target: str = None, launch_type: str = "cli", launch_specific_con
     """
     entry = stack()[1].filename
     tree = parse_nodes(entry, target)
-    return _get_interface_builder(tree, launch_type, root_name, launch_specific_configs, return_before_executing)
+    return _get_interface_builder(tree, launch_type, return_before_executing)
 

@@ -185,17 +185,12 @@ def parse_nodes(entry: str, target: str):
     files = find_files()
     meta = produce_module_map(files)
     tree = build_tree(meta)
-    if len(tree.root.children) == 1 and not len(tree.root.functions) and (tree.root.name == "" or tree.root.name is None):
-        tree.root = tree.root.children[0]
-        tree.root.root = True
     return tree
 
 
 class InterfaceBuilder(object):
-    def __init__(self, tree, root_name: str, config: dict = None):
+    def __init__(self, tree):
         self.tree = tree
-        self.config = config
-        self.root_name = root_name
 
     def dfs(self):
         self.initialize_root()
@@ -260,10 +255,10 @@ class CLIInterfaceBuilder(InterfaceBuilder):
         self.tree.root.external_object()
 
 
-def _get_interface_builder(tree, interface_type, root_name, config, return_before_executing):
+def _get_interface_builder(tree, interface_type, return_before_executing):
     builder_name = "{}InterfaceBuilder".format(interface_type.upper())
     if builder_name in globals():
-        builder = globals()[builder_name](tree, root_name, config)
+        builder = globals()[builder_name](tree)
         builder.dfs()
         if return_before_executing:
             return builder.tree.root.external_object
