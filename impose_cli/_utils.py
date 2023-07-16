@@ -191,6 +191,7 @@ def parse_nodes(entry: str, target: str):
 class InterfaceBuilder(object):
     def __init__(self, tree):
         self.tree = tree
+        self.root_name = "cli"
 
     def dfs(self):
         self.initialize_root()
@@ -216,7 +217,7 @@ class InterfaceBuilder(object):
 
 class CLIInterfaceBuilder(InterfaceBuilder):
     def initialize_root(self):
-        name = "cli" if self.tree.root.name == "" and self.root_name is None else self.root_name
+        name = "cli" if self.tree.root.name == "" or self.tree.root.name is None else self.root_name
         self.tree.root.external_object = click.Group(name=name)
 
     @staticmethod
