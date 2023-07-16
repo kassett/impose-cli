@@ -185,6 +185,8 @@ def parse_nodes(entry: str, target: str):
     files = find_files()
     meta = produce_module_map(files)
     tree = build_tree(meta)
+    if target is None:
+        tree.root = tree.root.children[0]
     return tree
 
 
