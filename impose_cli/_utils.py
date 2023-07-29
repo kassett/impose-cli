@@ -240,8 +240,12 @@ class CLIInterfaceBuilder(InterfaceBuilder):
                 config["required"] = True
             if "description" in meta and "default" in meta or "require_flags" in function.decorators:
                 config["help"] = meta["description"]
+
+            # This change was made in version 0.3.9, where argument names did not have - instead of _
+            arg = arg.replace("_", "-")
             command.params.append(
-                click.Option((f"--{arg}",), **config) if "default" in meta or "require_flags" in function.decorators else click.Argument((arg,), **config)
+                click.Option((f"--{arg}",), **config) if "default" in meta or "require_flags" in function.decorators
+                else click.Argument((arg,), **config)
             )
         node.external_object.add_command(command)
 
