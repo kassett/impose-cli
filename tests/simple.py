@@ -1,6 +1,6 @@
 import pytest
-from impose_cli.impose_cli import impose_cli
-from impose_cli.decorators import impose
+from impose_cli import impose_cli
+from impose_cli import impose
 
 
 @impose
