@@ -9,7 +9,7 @@ DESCRIPTION = 'Create a CLI tool easily.'
 # Setting up
 setup(
     name="impose-cli",
-    version='0.4.0',
+    version='0.4.1',
     author="scdev",
     author_email="samuel.chai.development@gmail.com",
     description=DESCRIPTION,
