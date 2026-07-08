@@ -47,6 +47,25 @@ app = application.api_app(title="Admin Tool")
 
 The example only creates a FastAPI application. Run it however your project normally serves FastAPI apps. If you already have an app, include `application.api_router()` into it instead. The app-wide Impose middleware still applies to generated Impose endpoints when used as a router; it does not apply to unrelated routes in the parent app.
 
+To run this example directly with uvicorn, make both the local `src` package and the example package importable:
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD/examples/admin_tool${PYTHONPATH:+:$PYTHONPATH}"
+```
+
+From the repo root:
+
+```sh
+uvicorn api:app --app-dir examples/admin_tool
+```
+
+Or from the example directory:
+
+```sh
+cd examples/admin_tool
+uvicorn api:app
+```
+
 Example request shape once mounted:
 
 ```sh
