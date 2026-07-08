@@ -1,0 +1,17 @@
+[project]
+name = "impose-cli"
+version = "0.1.0"
+description = "Command line tools for impose."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+impose = "impose_cli.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+package = true
