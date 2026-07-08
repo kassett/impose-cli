@@ -3,10 +3,16 @@ venv/
 .idea/
 .env
 .direnv/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+coverage.json
+htmlcov/
 .venv/
 dist/
 *.egg-info/
 __pycache__/
+**/__pycache__/
 *.py[cod]
-dist
 *.iml

@@ -1,5 +1,5 @@
 {
-  description = "Python 3.14 development environment for impose-cli";
+  description = "Python 3.12 development environment for impose-cli";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -32,12 +32,12 @@
         {
           default = pkgs.mkShell {
             packages = [
-              pkgs.python314
+              pkgs.python312
               pkgs.uv
             ];
 
             env = {
-              UV_PYTHON = "${pkgs.python314}/bin/python";
+              UV_PYTHON = "${pkgs.python312}/bin/python";
               UV_PYTHON_DOWNLOADS = "never";
             };
           };
