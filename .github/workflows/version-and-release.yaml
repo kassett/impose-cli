@@ -1,41 +1,28 @@
 name: version and release
 
 on:
-  push:
+  pull_request:
+    types:
+      - closed
     branches:
       - main
   workflow_dispatch:
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  context:
-    name: context
+  rc-package:
+    name: rc package
     runs-on: ubuntu-latest
-    outputs:
-      pr-title: ${{ steps.pr.outputs.title }}
-      is-version-pr: ${{ steps.pr.outputs.title == 'Version Apps' }}
-    steps:
-      - name: Find merged pull request
-        id: pr
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              commit_sha: context.sha,
-            });
-            const pr = prs.find((candidate) => candidate.merged_at) ?? prs[0];
-            core.setOutput("title", pr?.title ?? "");
-
-  rc-release:
-    name: rc release
-    runs-on: ubuntu-latest
-    needs: context
-    if: needs.context.outputs.is-version-pr != 'true'
-    permissions:
-      contents: write
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.title != 'Version Apps'
+      )
     steps:
       - name: Checkout repo
         uses: actions/checkout@v5
@@ -45,54 +32,62 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v20
 
-      - name: Create GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ secrets.KASSETT_PR_BOT_APP_ID }}
-          private-key: ${{ secrets.KASSETT_PR_BOT_PRIVATE_KEY }}
-
       - name: Install PNPM dependencies
         run: nix develop -c pnpm install --frozen-lockfile
 
-      - name: Create RC version
-        run: |
-          nix develop -c pnpm changeset version --snapshot rc
-          nix develop -c python - <<'PY'
-          import json
-          import tomllib
-          from pathlib import Path
-
-          package = json.loads(Path("package.json").read_text())
-          pyproject_path = Path("pyproject.toml")
-          pyproject = pyproject_path.read_text()
-          current = tomllib.loads(pyproject)["project"]["version"]
-          next_version = package["version"]
-          pyproject_path.write_text(
-              pyproject.replace(f'version = "{current}"', f'version = "{next_version}"')
-          )
-          PY
-
-      - name: Read RC version
+      - name: Update to the correct RC version
         id: version
+        shell: bash
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
 
-      - name: Create RC release
-        uses: softprops/action-gh-release@v2
+          nix develop -c npx changeset status --output=/tmp/release-plan.json
+          VERSION=$(nix develop -c jq -r '.releases[].newVersion' /tmp/release-plan.json)
+
+          PACKAGE_NAME="impose-cli"
+          ESCAPED_VERSION="${VERSION//./\\.}"
+
+          LAST_RC=$(
+            curl --fail --silent --show-error \
+              "https://pypi.org/pypi/${PACKAGE_NAME}/json" |
+              nix develop -c jq -r '.releases | keys[]' |
+              sed -nE "s/^${ESCAPED_VERSION}rc([0-9]+)$/\1/p" |
+              sort -n |
+              tail -n 1
+          )
+
+          RC_NUMBER=$((${LAST_RC:--1} + 1))
+          RC_VERSION="${VERSION}rc${RC_NUMBER}"
+
+          nix develop -c uv version "$RC_VERSION"
+
+          echo "version=${RC_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build RC package
+        run: nix develop -c uv build
+
+      - name: Upload RC package artifact
+        uses: actions/upload-artifact@v4
         with:
-          token: ${{ steps.app-token.outputs.token }}
-          tag_name: ${{ steps.version.outputs.version }}
-          name: Release ${{ steps.version.outputs.version }}
-          prerelease: true
-          generate_release_notes: true
+          name: impose-cli-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish RC package to PyPI
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
+        run: nix develop -c uv publish dist/*
 
   version-pr:
     name: version apps pr
     runs-on: ubuntu-latest
-    needs: context
-    if: needs.context.outputs.is-version-pr != 'true'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.title != 'Version Apps'
+      )
     permissions:
       contents: write
       pull-requests: write
@@ -116,24 +111,22 @@ jobs:
         run: nix develop -c pnpm install --frozen-lockfile
 
       - name: Version packages
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        shell: bash
         run: |
-          nix develop -c pnpm changeset version
-          nix develop -c python - <<'PY'
-          import json
-          import tomllib
-          from pathlib import Path
+          set -euo pipefail
 
-          package = json.loads(Path("package.json").read_text())
-          pyproject_path = Path("pyproject.toml")
-          pyproject = pyproject_path.read_text()
-          current = tomllib.loads(pyproject)["project"]["version"]
-          next_version = package["version"]
-          pyproject_path.write_text(
-              pyproject.replace(f'version = "{current}"', f'version = "{next_version}"')
-          )
-          PY
+          # Applies Changesets, updates changelogs, and removes consumed
+          # Changeset files.
+          nix develop -c pnpm changeset version
+
+          VERSION="$(
+            nix develop -c node \
+              -p "require('./package.json').version"
+          )"
+
+          # Keep the Python package version synchronized using uv rather
+          # than editing pyproject.toml directly.
+          nix develop -c uv version "$VERSION"
 
       - name: Create or update Version Apps PR
         uses: peter-evans/create-pull-request@v7
@@ -148,8 +141,10 @@ jobs:
   release:
     name: release
     runs-on: ubuntu-latest
-    needs: context
-    if: needs.context.outputs.is-version-pr == 'true'
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.title == 'Version Apps'
     permissions:
       contents: write
     steps:
