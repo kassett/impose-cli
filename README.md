@@ -393,6 +393,20 @@ def delete_user(username: str, reason: str) -> None:
 
 After all CLI arguments have been parsed, including any values collected through `-i` interactive mode, Impose prints an alarming confirmation message with a table of the exact function arguments. Long values are truncated instead of wrapped. The command only runs when the user types `yes`; typing `no` aborts it.
 
+## Tests
+
+Run unit tests with 100% coverage enforcement:
+
+```sh
+uv run pytest unit
+```
+
+Run admin-tool integration tests without coverage enforcement:
+
+```sh
+uv run pytest intregation
+```
+
 ## Serialization
 
 Custom serializers can be attached to types expected by imposed functions using Pydantic. This lets your CLI and API share the same typed interface while still accepting and returning rich project-specific objects.

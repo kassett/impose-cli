@@ -9,6 +9,9 @@ from helpers import module_for
 from pydantic import BaseModel
 
 from impose import ImposeApplication, impose
+from impose.commands import CommandSpec
+from impose.decorator import get_impose_metadata
+from impose.middleware import middleware_for_endpoint
 
 
 class Request:
@@ -169,6 +172,77 @@ def test_command_set_and_endpoint_middleware_apply_to_matching_routes() -> None:
 
     calls.clear()
     assert asyncio.run(routes["/public/ping"](Request({}))) == {"ok": "true"}
+    assert calls == []
+
+
+def test_command_set_middleware_can_match_project_structure_path() -> None:
+    async def audit_users(request, call_next):
+        return await call_next(request)
+
+    @impose
+    def disable_user(username: str) -> dict[str, str]:
+        return {"disabled": username}
+
+    command = CommandSpec(
+        "disable-user",
+        ("users",),
+        disable_user,
+        get_impose_metadata(disable_user),
+    )
+
+    assert middleware_for_endpoint(
+        command,
+        application_middleware=[],
+        command_set_middleware={"users": [audit_users]},
+    ) == [audit_users]
+
+
+def test_endpoint_middleware_only_runs_for_that_endpoint() -> None:
+    calls: list[str] = []
+
+    async def endpoint_only(request, call_next):
+        calls.append("endpoint-only")
+        return await call_next(request)
+
+    @impose(impose_cs="admin", impose_api_method="POST", impose_middleware=[endpoint_only])
+    def delete_user(username: str) -> dict[str, str]:
+        return {"deleted": username}
+
+    @impose(impose_cs="admin", impose_api_method="POST")
+    def disable_user(username: str) -> dict[str, str]:
+        return {"disabled": username}
+
+    @impose(impose_cs="admin", impose_api_method="GET")
+    def list_users(limit: int = 10) -> dict[str, int]:
+        return {"limit": limit}
+
+    module = module_for(delete_user, "endpoint_isolation_commands")
+    for function in (disable_user, list_users):
+        function.__module__ = module.__name__
+        setattr(module, function.__name__, function)
+
+    routes = {
+        route.path: route.endpoint
+        for route in ImposeApplication(modules=[module]).api_router().routes
+    }
+
+    assert asyncio.run(routes["/admin/disable-user"](Request({"username": "sam"}))) == {
+        "disabled": "sam"
+    }
+    assert asyncio.run(routes["/admin/list-users"](Request(query_params={"limit": "25"}))) == {
+        "limit": 25
+    }
+    assert calls == []
+
+    assert asyncio.run(routes["/admin/delete-user"](Request({"username": "sam"}))) == {
+        "deleted": "sam"
+    }
+    assert calls == ["endpoint-only"]
+
+    calls.clear()
+    assert asyncio.run(routes["/admin/disable-user"](Request({"username": "sam"}))) == {
+        "disabled": "sam"
+    }
     assert calls == []
 
 

@@ -20,10 +20,20 @@ def middleware_for_endpoint(
 ) -> list[HttpMiddleware]:
     """Return all HTTP middleware configured for an endpoint."""
     middleware = list(application_middleware)
-    if command.metadata.command_set is not None:
-        middleware.extend(command_set_middleware.get(command.metadata.command_set, []))
+    command_set = command_set_name(command)
+    if command_set is not None:
+        middleware.extend(command_set_middleware.get(command_set, []))
     middleware.extend(command.metadata.middleware)
     return middleware
+
+
+def command_set_name(command: CommandSpec) -> str | None:
+    """Return the command-set name for explicit or project-structure commands."""
+    if command.metadata.command_set is not None:
+        return command.metadata.command_set
+    if command.path:
+        return command.path[0]
+    return None
 
 
 async def apply_http_middleware(
