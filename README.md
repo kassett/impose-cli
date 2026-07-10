@@ -404,7 +404,7 @@ uv run pytest unit
 Run admin-tool integration tests without coverage enforcement:
 
 ```sh
-uv run pytest intregation
+uv run pytest integration
 ```
 
 ## Serialization

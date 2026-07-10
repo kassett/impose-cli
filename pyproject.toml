@@ -36,7 +36,7 @@ packages = ["src/impose"]
 [tool.hatch.build.targets.sdist]
 include = [
     "examples",
-    "intregation",
+    "integration",
     "src/impose",
     "src/tests",
     "unit",
@@ -82,7 +82,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "src/tests/**/*.py" = ["B011", "D"]
 "unit/**/*.py" = ["D"]
-"intregation/**/*.py" = ["D"]
+"integration/**/*.py" = ["D"]
 "examples/**/*.py" = ["D"]
 
 [tool.uv]
