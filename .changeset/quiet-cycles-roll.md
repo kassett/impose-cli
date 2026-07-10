@@ -1,5 +1,5 @@
 ---
-"impose-cli": patch
+"impose-cli": major
 ---
 
-Add CI quality and test rollups plus Changesets-based release automation.
+impose-cli support interactive and non-interactive modes for CLI mode, as well as an optional API deployment.
