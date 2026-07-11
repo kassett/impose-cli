@@ -1,0 +1,93 @@
+name: ci
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v20
+
+      - name: Fetch main branch
+        run: git fetch origin main:main
+
+      - name: Check source changes
+        id: source-changes
+        uses: tj-actions/changed-files@v46
+        with:
+          files: |
+            .github/**
+            examples/**
+            intregation/**
+            src/**
+            unit/**
+            .envrc
+            flake.lock
+            flake.nix
+            package.json
+            pnpm-lock.yaml
+            pyproject.toml
+            uv.lock
+
+      - name: Check changeset changes
+        id: changeset-changes
+        uses: tj-actions/changed-files@v46
+        with:
+          files: |
+            .changeset/**
+
+      - name: Require changeset
+        if: github.event.pull_request.title != 'Version Apps'
+        run: |
+          if ${{ steps.source-changes.outputs.any_modified == 'true' && steps.changeset-changes.outputs.any_modified == 'false' }}; then
+            echo "Source changes require a changeset. Run 'pnpm changeset' and commit the generated .changeset file."
+            exit 1
+          fi
+
+      - name: Install PNPM dependencies
+        run: nix develop -c pnpm install --frozen-lockfile
+
+      - name: Check changeset status
+        if: github.event.pull_request.title != 'Version Apps'
+        run: nix develop -c pnpm changeset status --since=origin/main
+
+      - name: Check formatting
+        run: nix develop -c uv run ruff format --check
+
+      - name: Lint
+        run: nix develop -c uv run ruff check
+
+      - name: Type check
+        run: nix develop -c uv run pyright
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v20
+
+      - name: Run unit tests
+        run: nix develop -c uv run pytest unit
+
+      - name: Run integration tests
+        run: nix develop -c uv run pytest integration

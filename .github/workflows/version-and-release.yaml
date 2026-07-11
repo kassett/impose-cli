@@ -1,0 +1,187 @@
+name: version and release
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  rc-package:
+    name: rc package
+    runs-on: ubuntu-latest
+    environment: pypi
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.title != 'Version Apps'
+      )
+    permissions:
+      id-token: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v20
+
+      - name: Install PNPM dependencies
+        run: nix develop -c pnpm install --frozen-lockfile
+
+      - name: Update to the correct RC version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          nix develop -c npx changeset status --output=/tmp/release-plan.json
+          VERSION=$(nix develop -c jq -r '.releases[].newVersion' /tmp/release-plan.json)
+
+          PACKAGE_NAME="impose-cli"
+          ESCAPED_VERSION="${VERSION//./\\.}"
+
+          LAST_RC=$(
+            curl --fail --silent --show-error \
+              "https://pypi.org/pypi/${PACKAGE_NAME}/json" |
+              nix develop -c jq -r '.releases | keys[]' |
+              sed -nE "s/^${ESCAPED_VERSION}rc([0-9]+)$/\1/p" |
+              sort -n |
+              tail -n 1
+          )
+
+          RC_NUMBER=$((${LAST_RC:--1} + 1))
+          RC_VERSION="${VERSION}rc${RC_NUMBER}"
+
+          nix develop -c uv version "$RC_VERSION"
+
+          echo "version=${RC_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build RC package
+        run: nix develop -c uv build
+
+      - name: Upload RC package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: impose-cli-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish RC package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  version-pr:
+    name: version apps pr
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.title != 'Version Apps'
+      )
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v20
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.KASSETT_PR_BOT_APP_ID }}
+          private-key: ${{ secrets.KASSETT_PR_BOT_PRIVATE_KEY }}
+
+      - name: Install PNPM dependencies
+        run: nix develop -c pnpm install --frozen-lockfile
+
+      - name: Version packages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Applies Changesets, updates changelogs, and removes consumed
+          # Changeset files.
+          nix develop -c pnpm changeset version
+
+          VERSION="$(
+            nix develop -c node \
+              -p "require('./package.json').version"
+          )"
+
+          # Keep the Python package version synchronized using uv rather
+          # than editing pyproject.toml directly.
+          nix develop -c uv version "$VERSION"
+
+      - name: Create or update Version Apps PR
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: changeset-release-main
+          sign-commits: true
+          commit-message: Version apps
+          title: Version Apps
+          body: Automated PR to version apps from Changesets.
+
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    environment: pypi
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.title == 'Version Apps'
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v20
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.KASSETT_PR_BOT_APP_ID }}
+          private-key: ${{ secrets.KASSETT_PR_BOT_PRIVATE_KEY }}
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          tag_name: ${{ steps.version.outputs.version }}
+          name: Release ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+
+      - name: Build package
+        run: nix develop -c uv build
+
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
