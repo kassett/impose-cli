@@ -16,6 +16,7 @@ jobs:
   rc-package:
     name: rc package
     runs-on: ubuntu-latest
+    environment: pypi
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (
@@ -23,6 +24,8 @@ jobs:
         github.event.pull_request.merged == true &&
         github.event.pull_request.title != 'Version Apps'
       )
+    permissions:
+      id-token: write
     steps:
       - name: Checkout repo
         uses: actions/checkout@v5
@@ -74,9 +77,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish RC package to PyPI
-        env:
-          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
-        run: nix develop -c uv publish dist/*
+        uses: pypa/gh-action-pypi-publish@release/v1
 
   version-pr:
     name: version apps pr
@@ -141,17 +142,22 @@ jobs:
   release:
     name: release
     runs-on: ubuntu-latest
+    environment: pypi
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.title == 'Version Apps'
     permissions:
       contents: write
+      id-token: write
     steps:
       - name: Checkout repo
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v20
 
       - name: Create GitHub App token
         id: app-token
@@ -173,3 +179,9 @@ jobs:
           tag_name: ${{ steps.version.outputs.version }}
           name: Release ${{ steps.version.outputs.version }}
           generate_release_notes: true
+
+      - name: Build package
+        run: nix develop -c uv build
+
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
