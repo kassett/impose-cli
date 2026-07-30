@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import argparse
-from typing import Literal
+from typing import Annotated, Literal
 
 import pytest
 from helpers import Color, module_for
 
-from impose import ImposeApplication, impose
+from impose import ImposeApplication, ImposeOption, impose
 from impose.cli.arguments import namespace_kwargs, parameter_help, prompt_for_parameter
 from impose.commands import CommandSpec
 from impose.decorator import get_impose_metadata
@@ -55,6 +55,50 @@ def test_optional_bool_choice_and_positional_choice_arguments() -> None:
         "safe",
         True,
     )
+
+
+def test_optional_argument_supports_shortcut_metadata() -> None:
+    @impose
+    def filter_items(condition: Annotated[str, ImposeOption("c")] = "ready") -> str:
+        return condition
+
+    app = ImposeApplication(modules=[module_for(filter_items, "shortcut_commands")])
+
+    assert app.run(["filter-items", "-c", "failed"]) == "failed"
+    assert app.run(["filter-items", "--condition", "ready"]) == "ready"
+
+
+def test_optional_bool_argument_supports_shortcut_metadata() -> None:
+    @impose
+    def delete_user(force: Annotated[bool, ImposeOption("f")] = False) -> bool:
+        return force
+
+    app = ImposeApplication(modules=[module_for(delete_user, "bool_shortcut_commands")])
+
+    assert app.run(["delete-user", "-f"]) is True
+    assert app.run(["delete-user", "--no-force"]) is False
+
+
+def test_invalid_shortcut_metadata_fails_loudly() -> None:
+    @impose
+    def command(condition: Annotated[str, ImposeOption("condition")] = "ready") -> str:
+        return condition
+
+    app = ImposeApplication(modules=[module_for(command, "invalid_shortcut_commands")])
+
+    with pytest.raises(TypeError, match="invalid ImposeOption shortcut"):
+        app.cli()
+
+
+def test_required_positional_argument_cannot_use_shortcut_metadata() -> None:
+    @impose
+    def command(condition: Annotated[str, ImposeOption("c")]) -> str:
+        return condition
+
+    app = ImposeApplication(modules=[module_for(command, "positional_shortcut_commands")])
+
+    with pytest.raises(TypeError, match="without a default value"):
+        app.cli()
 
 
 def test_positional_argument_with_underscore_uses_python_parameter_name() -> None:

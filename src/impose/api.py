@@ -11,7 +11,7 @@ from typing import Any, Literal, Union, cast, get_args, get_origin, get_type_hin
 
 from impose.commands import CommandSpec
 from impose.middleware import HttpMiddleware, apply_http_middleware, middleware_for_endpoint
-from impose.values import coerce_kwargs, parse_value
+from impose.values import coerce_kwargs, inner_annotation, parse_value
 
 SUPPORTED_API_METHODS = {"GET", "PUT", "POST", "PATCH", "DELETE"}
 BODY_API_METHODS = {"PUT", "POST", "PATCH"}
@@ -90,7 +90,9 @@ def validate_api_command(command: CommandSpec, method: str) -> None:
     """Validate that a command can be exposed for the configured HTTP method."""
     if method in {"GET", "DELETE"}:
         for parameter in api_parameters(command):
-            annotation = get_type_hints(command.function).get(parameter.name, parameter.annotation)
+            annotation = get_type_hints(command.function, include_extras=True).get(
+                parameter.name, parameter.annotation
+            )
             if not is_primitive_api_annotation(annotation):
                 raise TypeError(
                     f"{command.function.__name__}.{parameter.name} cannot be used with "
@@ -105,6 +107,7 @@ def api_parameters(command: CommandSpec) -> tuple[inspect.Parameter, ...]:
 
 def is_primitive_api_annotation(annotation: Any) -> bool:
     """Return whether an annotation can be represented as a primitive API value."""
+    annotation = inner_annotation(annotation)
     if annotation is inspect.Signature.empty:
         return True
     if annotation in (str, int, float, bool):
@@ -159,7 +162,7 @@ async def request_kwargs(command: CommandSpec, request: Any, method: str) -> dic
 def primitive_kwargs(command: CommandSpec, values: Any) -> dict[str, Any]:
     """Parse primitive query or path values into command keyword arguments."""
     kwargs: dict[str, Any] = {}
-    type_hints = get_type_hints(command.function)
+    type_hints = get_type_hints(command.function, include_extras=True)
     for parameter in api_parameters(command):
         annotation = type_hints.get(parameter.name, parameter.annotation)
         if parameter.name not in values:

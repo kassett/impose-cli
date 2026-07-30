@@ -12,6 +12,8 @@ from impose.docstrings import parameter_descriptions
 from impose.values import (
     annotation_name,
     choices_for_annotation,
+    inner_annotation,
+    option_shortcut,
     parse_value,
 )
 
@@ -34,7 +36,7 @@ def add_function_arguments(
 ) -> None:
     """Add argparse arguments for a command function signature."""
     signature = inspect.signature(command.function)
-    type_hints = get_type_hints(command.function)
+    type_hints = get_type_hints(command.function, include_extras=True)
     descriptions = command_parameter_descriptions(command)
     parser._positionals.title = "required arguments"
     optional_group = parser.add_argument_group("optional arguments")
@@ -68,6 +70,8 @@ def add_positional_argument(
 ) -> None:
     """Add one required function parameter as a positional argument."""
     annotation = type_hints.get(parameter.name, parameter.annotation)
+    if option_shortcut(annotation) is not None:
+        raise TypeError(f"{parameter.name} cannot use ImposeOption without a default value.")
     kwargs: dict[str, Any] = {
         "help": parameter_help(parameter, annotation, descriptions),
     }
@@ -89,20 +93,35 @@ def add_optional_argument(
 ) -> None:
     """Add one defaulted function parameter as an optional argument."""
     annotation = type_hints.get(parameter.name, parameter.annotation)
+    inner = inner_annotation(annotation)
+    shortcut = option_shortcut(annotation)
     kwargs: dict[str, Any] = {
         "dest": parameter.name,
         "help": parameter_help(parameter, annotation, descriptions),
     }
-    if annotation is bool or isinstance(parameter.default, bool):
+    if inner is bool or isinstance(parameter.default, bool):
         kwargs["action"] = argparse.BooleanOptionalAction
         kwargs["default"] = None
     else:
-        kwargs["type"] = parse_callback(annotation)
-        choices = choices_for_annotation(annotation)
+        kwargs["type"] = parse_callback(inner)
+        choices = choices_for_annotation(inner)
         if choices is not None:
             kwargs["choices"] = choices
         kwargs["default"] = parameter.default
-    parser.add_argument(f"--{command_name(parameter.name)}", **kwargs)
+    option_strings = [f"--{command_name(parameter.name)}"]
+    if shortcut is not None:
+        validate_shortcut(parameter, shortcut)
+        option_strings.insert(0, f"-{shortcut}")
+    parser.add_argument(*option_strings, **kwargs)
+
+
+def validate_shortcut(parameter: inspect.Parameter, shortcut: str) -> None:
+    """Validate one short option marker."""
+    if len(shortcut) != 1 or shortcut.startswith("-"):
+        raise TypeError(
+            f"{parameter.name} uses invalid ImposeOption shortcut {shortcut!r}; "
+            "shortcuts must be exactly one character without a leading dash."
+        )
 
 
 def parameter_help(
@@ -155,7 +174,7 @@ def namespace_kwargs(
 ) -> dict[str, Any]:
     """Convert an argparse namespace into keyword arguments for a command."""
     kwargs: dict[str, Any] = {}
-    type_hints = get_type_hints(command.function)
+    type_hints = get_type_hints(command.function, include_extras=True)
     for parameter in inspect.signature(command.function).parameters.values():
         annotation = type_hints.get(parameter.name, parameter.annotation)
         value = getattr(namespace, parameter.name)
