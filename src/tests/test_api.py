@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import asyncio
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 import pytest
 from helpers import module_for
 from pydantic import BaseModel
 
-from impose import ImposeApplication, impose
+from impose import ImposeApplication, ImposeOption, impose
 from impose.commands import CommandSpec
 from impose.decorator import get_impose_metadata
 from impose.middleware import middleware_for_endpoint
@@ -359,6 +359,27 @@ def test_get_method_accepts_literal_and_optional_primitives() -> None:
     assert asyncio.run(endpoint(Request(query_params={"mode": "fast", "count": ""}))) == {
         "mode": "fast",
         "count": None,
+    }
+
+
+def test_get_method_unwraps_impose_option_annotations() -> None:
+    @impose(impose_api_method="GET")
+    def choose(
+        mode: Annotated[Literal["fast", "safe"], ImposeOption("m")],
+        count: Annotated[int | None, ImposeOption("c")] = None,
+    ) -> dict[str, object]:
+        return {"mode": mode, "count": count}
+
+    endpoint = (
+        ImposeApplication(modules=[module_for(choose, "annotated_get_commands")])
+        .api_router()
+        .routes[0]
+        .endpoint
+    )
+
+    assert asyncio.run(endpoint(Request(query_params={"mode": "fast", "count": "3"}))) == {
+        "mode": "fast",
+        "count": 3,
     }
 
 

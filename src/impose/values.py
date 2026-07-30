@@ -5,15 +5,41 @@ from __future__ import annotations
 import inspect
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import Enum
 from types import UnionType
-from typing import Any, Literal, Union, cast, get_args, get_origin, get_type_hints
+from typing import Annotated, Any, Literal, Union, cast, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel
 
 
+@dataclass(frozen=True)
+class ImposeOption:
+    """CLI option metadata for an imposed function parameter."""
+
+    shortcut: str
+
+
+def inner_annotation(annotation: Any) -> Any:
+    """Return the value annotation with Impose metadata removed."""
+    if get_origin(annotation) is Annotated:
+        return inner_annotation(get_args(annotation)[0])
+    return annotation
+
+
+def option_shortcut(annotation: Any) -> str | None:
+    """Return the configured short option for an annotation, if any."""
+    if get_origin(annotation) is not Annotated:
+        return None
+    for metadata in get_args(annotation)[1:]:
+        if isinstance(metadata, ImposeOption):
+            return metadata.shortcut
+    return option_shortcut(get_args(annotation)[0])
+
+
 def annotation_accepts_none(annotation: Any) -> bool:
     """Return whether an annotation accepts None."""
+    annotation = inner_annotation(annotation)
     if annotation is inspect.Signature.empty:
         return False
     origin = get_origin(annotation)
@@ -24,16 +50,18 @@ def annotation_accepts_none(annotation: Any) -> bool:
 
 def is_pydantic_model(annotation: Any) -> bool:
     """Return whether an annotation is a Pydantic model class."""
+    annotation = inner_annotation(annotation)
     return inspect.isclass(annotation) and issubclass(annotation, BaseModel)
 
 
 def pydantic_model(annotation: Any) -> type[BaseModel]:
     """Cast an annotation to a Pydantic model class."""
-    return cast(type[BaseModel], annotation)
+    return cast(type[BaseModel], inner_annotation(annotation))
 
 
 def parse_value(value: str, annotation: Any) -> Any:
     """Parse a string value according to a function annotation."""
+    annotation = inner_annotation(annotation)
     if annotation is inspect.Signature.empty or annotation is str:
         return value
     if annotation is int:
@@ -72,6 +100,7 @@ def serialize_result(result: Any) -> str:
 
 def choices_for_annotation(annotation: Any) -> list[str] | None:
     """Return CLI choices for enum and literal annotations."""
+    annotation = inner_annotation(annotation)
     if inspect.isclass(annotation) and issubclass(annotation, Enum):
         return [str(item.value) for item in annotation]
     if get_origin(annotation) is Literal:
@@ -81,6 +110,7 @@ def choices_for_annotation(annotation: Any) -> list[str] | None:
 
 def annotation_name(annotation: Any) -> str:
     """Return a short display name for an annotation."""
+    annotation = inner_annotation(annotation)
     if annotation is bool:
         return "boolean"
     if annotation in (str, int, float):
@@ -97,7 +127,7 @@ def annotation_name(annotation: Any) -> str:
 def coerce_kwargs(function: Callable[..., Any], values: dict[str, Any]) -> dict[str, Any]:
     """Coerce API payload values into keyword arguments for a function."""
     kwargs: dict[str, Any] = {}
-    type_hints = get_type_hints(function)
+    type_hints = get_type_hints(function, include_extras=True)
     for parameter in inspect.signature(function).parameters.values():
         if parameter.name not in values:
             if parameter.default is inspect.Parameter.empty:
@@ -105,7 +135,7 @@ def coerce_kwargs(function: Callable[..., Any], values: dict[str, Any]) -> dict[
             kwargs[parameter.name] = parameter.default
             continue
         value = values[parameter.name]
-        annotation = type_hints.get(parameter.name, parameter.annotation)
+        annotation = inner_annotation(type_hints.get(parameter.name, parameter.annotation))
         if is_pydantic_model(annotation):
             kwargs[parameter.name] = pydantic_model(annotation).model_validate(value)
         elif inspect.isclass(annotation) and issubclass(annotation, Enum):

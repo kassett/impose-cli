@@ -472,6 +472,32 @@ def get_load_balancer(name: str) -> LoadBalancer:
 
 When exposed through the API, the Pydantic model becomes the response schema. When used from the CLI, Impose can serialize the result into a stable command output format.
 
+## Short Options
+
+Defaulted parameters become optional CLI flags. Add `typing.Annotated` metadata with `ImposeOption` when a flag should also have a one-character short option:
+
+```python
+from typing import Annotated
+
+from impose import ImposeOption, impose
+
+
+@impose(impose_cs="deploy")
+def deploy_service(
+    service: str,
+    condition: Annotated[str, ImposeOption("c")] = "healthy",
+    force: Annotated[bool, ImposeOption("f")] = False,
+) -> None:
+    ...
+```
+
+The generated CLI accepts both long and short forms:
+
+```sh
+impose deploy deploy-service billing --condition ready --force
+impose deploy deploy-service billing -c ready -f
+```
+
 ## Interactive Mode
 
 Impose supports a global `-i` mode that turns your impose command into an interactive command. Enums, Literals, and Booleans become interactive options that can be selected instead of typed manually.
