@@ -11,6 +11,7 @@ from impose.values import (
     annotation_name,
     choices_for_annotation,
     coerce_kwargs,
+    option_shortcut,
     parse_value,
     serialize_result,
 )
@@ -60,6 +61,11 @@ def test_value_helpers_unwrap_impose_option_annotations() -> None:
     assert choices_for_annotation(Annotated[Color, ImposeOption("C")]) == ["red", "blue"]
     assert choices_for_annotation(Annotated[Literal["x", "y"], ImposeOption("m")]) == ["x", "y"]
     assert annotation_name(Annotated[Payload, ImposeOption("p")]) == "json"
+
+
+def test_option_shortcut_checks_nested_annotated_metadata() -> None:
+    assert option_shortcut(Annotated[Annotated[str, ImposeOption("s")], "metadata"]) == "s"
+    assert option_shortcut(Annotated[str, "metadata"]) is None
 
 
 def test_coerce_kwargs_handles_models_enums_defaults_and_errors() -> None:
