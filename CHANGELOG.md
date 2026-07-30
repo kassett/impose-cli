@@ -1,5 +1,11 @@
 # impose-cli
 
+## 1.0.1
+
+### Patch Changes
+
+- 43db857: Adding support for short options
+
 ## 1.0.0
 
 ### Major Changes
