@@ -11,8 +11,7 @@ from impose import ImposeApplication, impose
 
 
 @impose(impose_cs="elbv2")
-def list_load_balancers(region: str) -> list[str]:
-    ...
+def list_load_balancers(region: str) -> list[str]: ...
 
 
 app = ImposeApplication()
@@ -26,8 +25,7 @@ The decorator is a passthrough:
 
 ```python
 @impose(impose_cs="elbv2")
-def list_load_balancers(region: str) -> list[str]:
-    ...
+def list_load_balancers(region: str) -> list[str]: ...
 
 
 load_balancers = list_load_balancers("us-east-1")
@@ -41,8 +39,7 @@ Impose-specific decorator options are namespaced with the `impose_` prefix, such
 
 ```python
 @impose(impose_cs="elbv2")
-def describe_target_groups() -> list[str]:
-    ...
+def describe_target_groups() -> list[str]: ...
 ```
 
 All functions under the same command set automatically become subcommands under the same CLI group. Functions that also set `impose_api_method` become endpoints under the same API router path.
@@ -57,13 +54,11 @@ from impose import impose
 
 
 @impose(impose_cs="elbv2")
-def list_load_balancers(region: str) -> list[str]:
-    ...
+def list_load_balancers(region: str) -> list[str]: ...
 
 
 @impose(impose_cs="elbv2")
-def describe_target_groups(load_balancer_arn: str) -> list[str]:
-    ...
+def describe_target_groups(load_balancer_arn: str) -> list[str]: ...
 ```
 
 ```python
@@ -111,13 +106,11 @@ from impose import impose
 
 
 @impose
-def list_load_balancers(region: str) -> list[str]:
-    ...
+def list_load_balancers(region: str) -> list[str]: ...
 
 
 @impose
-def describe_target_group(target_group_arn: str) -> dict[str, str]:
-    ...
+def describe_target_group(target_group_arn: str) -> dict[str, str]: ...
 ```
 
 ```python
@@ -126,8 +119,7 @@ from impose import impose
 
 
 @impose
-def list_buckets(profile: str | None = None) -> list[str]:
-    ...
+def list_buckets(profile: str | None = None) -> list[str]: ...
 ```
 
 ```python
@@ -136,8 +128,7 @@ from impose import impose
 
 
 @impose
-def reboot_instance(identifier: str, force_failover: bool = False) -> None:
-    ...
+def reboot_instance(identifier: str, force_failover: bool = False) -> None: ...
 ```
 
 ```python
@@ -146,8 +137,7 @@ from impose import impose
 
 
 @impose
-def archive_repo(owner: str, repo: str) -> None:
-    ...
+def archive_repo(owner: str, repo: str) -> None: ...
 ```
 
 Configure Impose to use the Python package structure as the command structure:
@@ -257,8 +247,7 @@ A decorated function such as:
 
 ```python
 @impose(impose_cs="elbv2", impose_api_method="GET")
-def list_load_balancers(region: str) -> list[str]:
-    ...
+def list_load_balancers(region: str) -> list[str]: ...
 ```
 
 can be exposed as an endpoint under the generated router:
@@ -277,8 +266,7 @@ Supported API methods are `GET`, `PUT`, `POST`, `PATCH`, and `DELETE`. Any other
 
 ```python
 @impose(impose_api_method="GET")
-def list_users(tier: str, limit: int = 100) -> list[str]:
-    ...
+def list_users(tier: str, limit: int = 100) -> list[str]: ...
 ```
 
 ```text
@@ -289,8 +277,7 @@ GET /list-users?tier=paid&limit=25
 
 ```python
 @impose(impose_api_method="DELETE")
-def delete_user(user_id: str, hard: bool) -> str:
-    ...
+def delete_user(user_id: str, hard: bool) -> str: ...
 ```
 
 ```text
@@ -309,8 +296,7 @@ class Region(BaseModel):
 
 
 @impose(impose_api_method="POST")
-def list_instances(region: Region, owner: str) -> list[str]:
-    ...
+def list_instances(region: Region, owner: str) -> list[str]: ...
 ```
 
 The body nests Pydantic models under their parameter names:
@@ -351,8 +337,7 @@ async def require_admin_scope(request: Request, call_next) -> Response:
     impose_api_method="POST",
     impose_middleware=[require_admin_scope],
 )
-def restart_service(name: str, environment: str) -> str:
-    ...
+def restart_service(name: str, environment: str) -> str: ...
 ```
 
 Add middleware to every generated endpoint:
@@ -387,8 +372,7 @@ from impose import impose
 
 
 @impose(impose_require_confirmation=True)
-def delete_user(username: str, reason: str) -> None:
-    ...
+def delete_user(username: str, reason: str) -> None: ...
 ```
 
 After all CLI arguments have been parsed, including any values collected through `-i` interactive mode, Impose prints an alarming confirmation message with a table of the exact function arguments. Long values are truncated instead of wrapped. The command only runs when the user types `yes`; typing `no` aborts it.
@@ -429,8 +413,7 @@ class Region(BaseModel):
 
 
 @impose(impose_cs="ec2")
-def list_instances(region: Region) -> list[str]:
-    ...
+def list_instances(region: Region) -> list[str]: ...
 ```
 
 Invoke it from the CLI by passing the Pydantic model as structured input:
@@ -466,8 +449,7 @@ class LoadBalancer(BaseModel):
 
 
 @impose(impose_cs="elbv2")
-def get_load_balancer(name: str) -> LoadBalancer:
-    ...
+def get_load_balancer(name: str) -> LoadBalancer: ...
 ```
 
 When exposed through the API, the Pydantic model becomes the response schema. When used from the CLI, Impose can serialize the result into a stable command output format.
@@ -487,8 +469,7 @@ def deploy_service(
     service: str,
     condition: Annotated[str, ImposeOption("c")] = "healthy",
     force: Annotated[bool, ImposeOption("f")] = False,
-) -> None:
-    ...
+) -> None: ...
 ```
 
 The generated CLI accepts both long and short forms:
@@ -523,8 +504,7 @@ def deploy_service(
     environment: Environment,
     strategy: Literal["rolling", "blue-green"],
     dry_run: bool = True,
-) -> None:
-    ...
+) -> None: ...
 ```
 
 Run the command normally:
