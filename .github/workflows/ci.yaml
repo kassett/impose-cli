@@ -53,7 +53,7 @@ jobs:
             .changeset/**
 
       - name: Require changeset
-        if: github.event.pull_request.title != 'Version Apps'
+        if: github.event.pull_request.title != 'Version Apps' && !startsWith(github.head_ref, 'renovate/')
         run: |
           if ${{ steps.source-changes.outputs.any_modified == 'true' && steps.changeset-changes.outputs.any_modified == 'false' }}; then
             echo "Source changes require a changeset. Run 'pnpm changeset' and commit the generated .changeset file."
@@ -64,7 +64,7 @@ jobs:
         run: nix develop -c pnpm install --frozen-lockfile
 
       - name: Check changeset status
-        if: github.event.pull_request.title != 'Version Apps'
+        if: github.event.pull_request.title != 'Version Apps' && !startsWith(github.head_ref, 'renovate/')
         run: nix develop -c pnpm changeset status --since=origin/main
 
       - name: Check formatting
