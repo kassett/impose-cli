@@ -2,7 +2,7 @@
   "name": "impose-cli",
   "version": "1.0.1",
   "private": true,
-  "packageManager": "pnpm@10.7.1",
+  "packageManager": "pnpm@10.34.11",
   "scripts": {
     "changeset": "changeset",
     "changeset:status": "changeset status",
